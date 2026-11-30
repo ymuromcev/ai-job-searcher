@@ -581,7 +581,9 @@ function formatWalmart(html, job) {
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n");
-  const start = text.indexOf("Position Summary");
+  // Some pages have no "Position Summary" block and open with "What you'll do".
+  let start = text.indexOf("Position Summary");
+  if (start < 0) start = text.search(/What you['\u2019]ll do/);
   if (start < 0) return null;
   const locIdx = text.indexOf("Primary Location", start);
   let end = text.length;

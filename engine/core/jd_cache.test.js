@@ -1285,3 +1285,11 @@ test("walmart fetch is host- and path-locked", async () => {
   assert.equal(r.status, "not_found");
   assert.equal(called, false);
 });
+
+test("formatWalmart: page without Position Summary starts at What you'll do", () => {
+  const { formatWalmart } = require("./jd_cache.js");
+  const t = formatWalmart("<h1>Senior PM</h1><div>What you'll do...</div><p>Own the roadmap.</p>", {
+    title: "Senior PM",
+  });
+  assert.match(t, /Own the roadmap/);
+});
