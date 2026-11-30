@@ -139,7 +139,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const { fuzzyKey } = require("./dedup.js");
+const { fuzzyKey, skipsFuzzyDedup } = require("./dedup.js");
 const { withFileLock } = require("./file_lock.js");
 
 // BL-12 (2026-05-06): peel ATS prefixes from a jobId, preserving the case of
@@ -1024,7 +1024,7 @@ function appendNew(
     const key = makeKey(job.source, job.jobId);
     if (seen.has(key)) continue;
     const fk = fuzzyKey(job);
-    if (fk && seenFuzzy.has(fk)) {
+    if (fk && !skipsFuzzyDedup(job) && seenFuzzy.has(fk)) {
       fuzzyDuplicates.push({ key, fuzzyKey: fk });
       continue;
     }

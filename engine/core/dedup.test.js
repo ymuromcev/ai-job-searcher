@@ -139,3 +139,22 @@ test("dedupeJobs keeps rows without title-or-company (no fuzzy collision)", () =
   ];
   assert.equal(dedupeJobs(jobs).length, 2);
 });
+
+test("walmart: same title, different requisitions are distinct; other sources are not", () => {
+  const { dedupeJobs, dedupeAgainst } = require("./dedup.js");
+  const j = (source, jobId) => ({ source, jobId, companyName: "Walmart", title: "Senior PM" });
+  const ids = (a) => a.map((x) => x.jobId);
+  assert.deepEqual(
+    ids(dedupeJobs([j("walmart", "R-1"), j("walmart", "R-2"), j("walmart", "R-1")])),
+    ["R-1", "R-2"]
+  );
+  assert.deepEqual(
+    ids(dedupeAgainst([j("adzuna", "9")], [j("walmart", "R-1"), j("walmart", "R-2")])),
+    ["R-1", "R-2"]
+  );
+  assert.deepEqual(
+    dedupeAgainst([j("walmart", "R-1")], [j("walmart", "R-1"), j("adzuna", "9")]),
+    []
+  );
+  assert.deepEqual(ids(dedupeJobs([j("lever", "1"), j("greenhouse", "2")])), ["1"]);
+});

@@ -29,3 +29,9 @@ N/A — public job postings only; no user data sent (query text is a role keywor
 ## Verification
 Unit tests with faked fetch (paging, dedup, mapping, stop at total, bad ids dropped); JD
 formatter test on a fixture page; one live dry adapter run listing current Senior PM rows.
+
+## Addendum 2026-11-30 — duplicates
+Company + title matching dropped distinct Walmart requisitions (e.g. two "Senior Product Manager"
+in different cities). Owner decision: for source `walmart` only, incoming rows are matched by exact
+requisition id. Other sources are unchanged and are still matched against Walmart rows. A Walmart
+role first seen on an aggregator can therefore appear twice; the bot does not submit Walmart rows.

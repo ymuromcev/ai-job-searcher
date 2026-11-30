@@ -49,6 +49,20 @@ function fuzzyKey(job) {
   return `${company}::${title}`;
 }
 
+// BL-252 (owner 30.11.2026): Walmart posts many distinct requisitions under one
+// title, and the bot never submits there. Incoming rows from these sources are
+// matched by exact (source, jobId) only. They still register their fuzzy key,
+// so another source cannot add the same role again.
+const EXACT_ID_SOURCES = new Set(["walmart"]);
+
+function skipsFuzzyDedup(job) {
+  return EXACT_ID_SOURCES.has(
+    String((job && job.source) || "")
+      .toLowerCase()
+      .trim()
+  );
+}
+
 function dedupeJobs(jobs) {
   if (!Array.isArray(jobs)) throw new Error("jobs must be an array");
   const seenExact = new Map();
@@ -59,7 +73,7 @@ function dedupeJobs(jobs) {
     if (!key || key === ":") continue; // skip malformed
     if (seenExact.has(key)) continue;
     const fuzzy = fuzzyKey(job);
-    if (fuzzy && seenFuzzy.has(fuzzy)) continue;
+    if (fuzzy && !skipsFuzzyDedup(job) && seenFuzzy.has(fuzzy)) continue;
     seenExact.set(key, job);
     if (fuzzy) seenFuzzy.add(fuzzy);
     out.push(job);
@@ -82,7 +96,7 @@ function dedupeAgainst(existing, incoming) {
     const key = jobKey(job);
     if (existingKeys.has(key)) continue;
     const fuzzy = fuzzyKey(job);
-    if (fuzzy && existingFuzzy.has(fuzzy)) continue;
+    if (fuzzy && !skipsFuzzyDedup(job) && existingFuzzy.has(fuzzy)) continue;
     fresh.push(job);
     existingKeys.add(key);
     if (fuzzy) existingFuzzy.add(fuzzy);
@@ -96,6 +110,7 @@ module.exports = {
   normalizeCompanyName,
   normalizeTitle,
   fuzzyKey,
+  skipsFuzzyDedup,
   dedupeJobs,
   dedupeAgainst,
 };

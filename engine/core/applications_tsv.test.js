@@ -998,3 +998,17 @@ test("decodeLocations: CSV-quoted elements round-trip clean through encode", () 
   const decoded = apps.decodeLocations(JSON.stringify(['"[""San Francisco, CA""]"']));
   assert.equal(apps.encodeLocations(decoded), '["San Francisco, CA"]');
 });
+
+test("appendNew: walmart requisitions with one title are separate rows", () => {
+  const { appendNew } = require("./applications_tsv.js");
+  const j = (source, jobId) => ({
+    source,
+    jobId,
+    companyName: "Walmart",
+    title: "Senior PM",
+    url: "u",
+  });
+  const first = appendNew([], [j("walmart", "R-1"), j("walmart", "R-2")]);
+  assert.equal(first.fresh.length, 2);
+  assert.equal(appendNew(first.apps, [j("walmart", "R-2"), j("adzuna", "9")]).fresh.length, 0);
+});
