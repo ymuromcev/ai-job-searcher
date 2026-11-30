@@ -576,7 +576,7 @@ function formatWalmart(html, job) {
       .replace(/<style[\s\S]*?<\/style>/gi, "")
       .replace(/<\/(div|section|span|p|li|h[1-6])>/gi, "\n")
   )
-    .replace(/&#x27;|&rsquo;|&lsquo;/g, "'")
+    .replace(/&#x27;|&rsquo;|&lsquo;|&#8217;|&#x2019;/g, "'")
     .split("\n")
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter(Boolean)
