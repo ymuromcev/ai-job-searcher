@@ -1,8 +1,18 @@
 ---
 title: "Incident log"
 status: live
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
+
+## 2026-12-03 — eight nights of auto-apply submitted nothing; the alert never reached the phone (BL-254)
+
+**Severity**: HIGH (silent outage). Nights 25→26.11 through 02→03.12: 0 applications submitted, `stop_reason: apply_failed` in `.health/apply_runs.jsonl` every night; 16 ready jobs never reached a form.
+
+**Cause**: the bot's browser is Playwright's Chromium in the shared cache `~/Library/Caches/ms-playwright`. `playwright install` from any project garbage-collects browsers that no registered project (`.links`) references. This project had never been registered, so another project's install (studio site-audit, Python playwright) deleted its Chromium. `apply --phase pre` failed twice → the runbook finished the night with `apply_failed`. The only signal was the morning macOS banner from launchd — same title «Ночные отклики» as on a good day, not on the phone — and the night session's report, which nobody opens.
+
+**What changed**: project registered in the Playwright cache (install run from its own `playwright-core`); `apply` reinstalls a missing Chromium itself (`browser.ensureBrowser`). New `night --phase alarm --consume` (`core/night_alarm.js`): one line for a night that did not start, failed, or submitted under a third of the target, with a streak count; the night session pushes it right after finish (runbook Step 5, scheduled task `job-apply-jared` rule 6). The macOS banner title turns «🔴 Ночные отклики сорвались» for such nights.
+
+**Prevention**: a failed night now produces a phone push the same night. Gap left: a night that never starts (app closed, Mac asleep) only shows on the banner until a late-morning watchdog task exists.
 
 ## 2026-06-01 — cron silently dropped responses: reconcile added rows with empty companyName (RFC 058 / BL-168)
 

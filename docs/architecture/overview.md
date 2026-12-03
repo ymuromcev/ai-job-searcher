@@ -75,6 +75,7 @@ Three invariants follow:
 | `night_plan.js` | Pure rails of the nightly run (RFC 068 §9 / §11): deadline (next local stop time, max hours), next-step decision (prepare / apply / wait / topup / stop), per-row and per-job fan-out payloads, validation of row results against the `prepare --phase commit` contract, tonight's counts from the TSV and `.apply-state` files. | `commands/night.js` |
 | `ready_manifest.js` | Ready-manifest contract (night → submitter, RFC 069 §1), manifest order, the `apply_window` submit window. | `commands/night.js`, `commands/submit_ready.js` |
 | `morning_report.js` | `profiles/<id>/.health/morning-<date>.json`: submitted split by fit, list with confirmation, skip reasons, why below target; notification text. | `commands/night.js`, `commands/submit_ready.js`, `commands/board.js` |
+| `night_alarm.js` | BL-254: the phone alarm for a night that did not start, failed, or submitted under a third of the target; once per level per date (`.health/alarm-<date>.json`). Pure. | `commands/night.js` |
 | `night_runs_log.js` | `profiles/<id>/.health/apply_runs.jsonl` — one line per night (same pattern as `scan_health_log.js`). | `commands/night.js`, `commands/board.js`, `commands/report.js` |
 | `owner_questions.js` | RFC 070: blocking questions of `no_honest_answer` rows — question identity across companies (`<company>`), bot-check / no-AI exclusions, which rows to requeue / keep skipped by a skip rule / wait, grouping into one entry per question, merge of the owner's Notion answers into `apply_defaults.json`, the state file for the morning report. Pure. | `commands/questions.js`, `commands/apply.js`, `commands/night.js` |
 
@@ -178,7 +179,9 @@ and writes the `prepare_results_<ts>.json` that `prepare --phase commit`
 consumes; `ready` ends an apply round with a ready manifest
 (`.apply-state/ready/<stamp>.json`) for the submitter; `finish` appends one
 line to `.health/apply_runs.jsonl` (recomputed from disk), writes the
-morning report `.health/morning-<date>.json` and releases the lock. Never
+morning report `.health/morning-<date>.json` and releases the lock; `alarm`
+(BL-254, `core/night_alarm.js`) prints the phone-push line for a night that
+did not start, failed or submitted under a third of the target. Never
 writes the TSV or Notion — every state change still goes through
 `prepare --phase commit` and `apply --phase submit`.
 

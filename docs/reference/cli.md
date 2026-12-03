@@ -603,6 +603,7 @@ Phases:
 - `ready` — ends an apply round (RFC 069 §1): copies `.apply-state/apply_context.json` to `.apply-state/rounds/<stamp>/apply_context.json` and writes the ready manifest `.apply-state/ready/<stamp>.json` (`stamp`, `answers_dir`, `deadline` — the night's, `rows` — the context's job keys, `created_at`) through a temp file + rename. Once per context: a manifest for the same stamp in `ready/`, `ready/claimed/` or `ready/done/` is never written again. A context without jobs writes nothing.
 - `wait` — blocks until no ready manifest is left (the submitter finished them), `--minutes` pass (default 9) or the deadline comes; prints `waited_minutes` and `pending_submit`.
 - `finish` — appends one JSON line to `profiles/<id>/.health/apply_runs.jsonl` (`started_at`, `finished_at`, `target`, `scanned`, `prepared`, `strong`, `medium`, `weak`, `queued`, `submitted`, `manual`, `failed`, `deferred`, `apply_rounds`, `stop_reason`), writes the morning report `profiles/<id>/.health/morning-<date>.json` (submitted split Strong / Medium / Weak, the list with confirmation status, skip reasons with counts, why it stopped below the target) and releases the lock. Counts are recomputed from the TSV and the `.apply-state` files written since the start, never passed in. The weekly report and the board's weekly tab show the run lines as «Ночные запуски»; the board's first tab shows the newest morning report.
+- `alarm` (BL-254) — prints one line for a phone push when tonight's run did not start, stopped on a failure (`apply_failed`, `prepare_failed`, `scan_failed`, `abandoned`, any reason other than `target_reached` / `deadline` / `usage_budget` / `queue_empty`), or — on the final morning report — submitted under a third of the target; adds «(N-я ночь подряд)» for a streak. Prints nothing for a normal night or one still running. Needs no lock.
 
 Flags:
 
@@ -615,6 +616,7 @@ Flags:
 | `--max-hours <N>` | number | 14 | `start`: hard cap on the run length. |
 | `--minutes <N>` | number | 9 | `wait`: longest wait for the submitter. |
 | `--stop-reason <text>` | string | `unspecified` | `finish`: why the night ended (`deadline`, `target_reached`, `usage_budget`, `scan_failed`, `prepare_failed`, `apply_failed`, …). |
+| `--consume` | boolean | false | `alarm`: record the printed line in `profiles/<id>/.health/alarm-<date>.json`; the same or a lower alarm is not printed again that date. |
 
 Outputs and side effects:
 
@@ -628,6 +630,7 @@ node engine/cli.js night --profile <id> --phase start
 node engine/cli.js night --profile <id> --phase check
 node engine/cli.js night --profile <id> --phase ready
 node engine/cli.js night --profile <id> --phase finish --stop-reason deadline
+node engine/cli.js night --profile <id> --phase alarm --consume
 ```
 
 Common errors:

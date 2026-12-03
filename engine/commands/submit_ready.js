@@ -56,6 +56,7 @@ const { createAtomic } = require("../core/file_lock.js");
 const plan = require("../core/night_plan.js");
 const { defaultStateDir } = require("./board.js");
 const night = require("./night.js");
+const nightAlarm = require("../core/night_alarm.js");
 
 const LOCK_FILE = "submit.lock";
 const STAMP_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -371,6 +372,16 @@ function nightLockState(ctx, profile, deps) {
   return { lock, stale };
 }
 
+// BL-254: a broken night must not look like a normal morning — eight nights
+// of "Подано 0 из 30" under the usual title went unnoticed.
+function morningTitle(report) {
+  const why = report.why_below_target;
+  if (!why || why === "night_running") return "Ночные отклики";
+  if (nightAlarm.isFailure({ stop_reason: why })) return "🔴 Ночные отклики сорвались";
+  const total = (report.submitted && report.submitted.total) || 0;
+  return total < nightAlarm.lowFloor(report.target) ? "🟠 Ночные отклики: мало" : "Ночные отклики";
+}
+
 async function maybeNotify(ctx, profile, deps, ws) {
   const date = ws.lastCloseDate;
   const marker = path.join(profile.paths.root, morning.HEALTH_DIR, `morning-${date}.notified`);
@@ -441,7 +452,7 @@ async function maybeNotify(ctx, profile, deps, ws) {
   if (mailLine) text += `. ${mailLine}`;
   let sent = false;
   try {
-    sent = Boolean(await deps.notify("Ночные отклики", text));
+    sent = Boolean(await deps.notify(morningTitle(report), text));
   } catch (err) {
     ctx.stderr(`submit-ready: notification failed: ${err.message}`);
   }
@@ -566,6 +577,7 @@ function makeSubmitReadyCommand(overrides = {}) {
 
 module.exports = makeSubmitReadyCommand();
 module.exports.makeSubmitReadyCommand = makeSubmitReadyCommand;
+module.exports.morningTitle = morningTitle;
 module.exports.escapeAppleScript = escapeAppleScript;
 module.exports.submitViaApply = submitViaApply;
 module.exports.LOCK_FILE = LOCK_FILE;

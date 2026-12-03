@@ -104,6 +104,7 @@ const PARSE_OPTIONS = {
     "stop-at": { type: "string" },
     "max-hours": { type: "string" },
     "stop-reason": { type: "string" },
+    consume: { type: "boolean", default: false },
     minutes: { type: "string" },
     // `companies add` (RFC 069 §6).
     ats: { type: "string" },
@@ -307,7 +308,7 @@ apply flags:
                          Submit click; keeps a screenshot of the filled form.
 
 night flags:
-  --phase <start|check|prepare-fanout|prepare-collect|apply-fanout|ready|wait|finish>
+  --phase <start|check|prepare-fanout|prepare-collect|apply-fanout|ready|wait|finish|alarm>
                          Required. check exits 2 when the night must stop;
                          start exits 3 when another night holds the lock.
   --target <N>           start: applications to aim for tonight (default:
@@ -318,6 +319,8 @@ night flags:
   --minutes <N>          wait: longest wait for the submitter (default 9).
   --stop-reason <text>   finish: why the night ended (deadline, target_reached,
                          usage_budget, scan_failed, prepare_failed, apply_failed).
+  --consume              alarm: remember the printed line so the same alarm is
+                         pushed once (BL-254).
 
 submit-ready flags:
   --concurrency <N>      Parallel browser contexts (default 4).
@@ -515,6 +518,7 @@ async function runCli({ argv, env = process.env, stdout, stderr, commands } = {}
       stopAt: parsed.values["stop-at"] || "",
       maxHours: parsed.values["max-hours"] ? Number(parsed.values["max-hours"]) : null,
       stopReason: parsed.values["stop-reason"] || "",
+      consume: Boolean(parsed.values.consume),
       minutes: parsed.values.minutes ? Number(parsed.values.minutes) : null,
       // companies add (RFC 069 §6)
       ats: parsed.values.ats || "",

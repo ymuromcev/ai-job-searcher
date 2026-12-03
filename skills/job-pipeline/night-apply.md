@@ -216,6 +216,14 @@ cd "$REPO" && node engine/cli.js night --profile jared --phase finish --stop-rea
 
 `<reason>`: `deadline`, `target_reached`, `usage_budget`, `prepare_failed`, `apply_failed`. This appends the night's line to `profiles/jared/.health/apply_runs.jsonl`, writes `profiles/jared/.health/morning-<date>.json` (counts recomputed from disk — do not pass numbers) and releases the lock. If the session dies before this step, the next night's `start` logs this night as `abandoned`. The submitter refreshes the morning file after 11:00 and sends one macOS notification; the board shows it at the top of its first tab.
 
+Right after finish — the phone alarm (BL-254), always:
+
+```
+cd "$REPO" && node engine/cli.js night --profile jared --phase alarm --consume
+```
+
+If it printed a line, send exactly that line as one push notification (`PushNotification`; load it with ToolSearch if it is deferred). Nothing printed → no push. This is the only message the night sends outside the session; a night that failed must never stay silent. A late-morning watchdog task (`job-apply-watchdog`, 11:30 PT), where it is installed, runs the same command and covers a night that never started and a final count under a third of the target.
+
 ## Step 6 — morning message
 
 One short message in Russian, results only (no questions, no «доделать руками»):
@@ -242,7 +250,7 @@ If nothing was found and nothing was submitted: `📭 новых ваканси�
 | a row worker crashes / returns garbage | Ignore; collect lists it as missing / invalid; it stays in Inbox. |
 | collect exit 2 | Nothing to commit this round; back to the loop. |
 | commit fails / missing Notion token | No more prepare rounds tonight; apply rounds may continue; report the env-var name (`JARED_NOTION_TOKEN`). |
-| apply pre fails twice | Finish with `apply_failed`. |
+| apply pre fails twice | Finish with `apply_failed`. A missing Playwright Chromium is reinstalled by `apply` itself (BL-254) — if it still fails, the error names the reinstall failure. |
 | `night ready` fails | Retry once; second failure → finish with `apply_failed`. |
 | top-up finds no new companies | Next `topup` → different slices; never a reason to stop. |
 | usage ≥ 90 % | Finish with `usage_budget` after the current batch. |

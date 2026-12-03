@@ -56,6 +56,13 @@
 //     taken from the LLM), writes .health/morning-<date>.json (RFC 069 §7)
 //     and releases the lock.
 //
+//   night --profile <id> --phase alarm [--consume]
+//     BL-254: prints one line for a phone push when tonight's run did not
+//     start, stopped on a failure, or (once the morning report is final)
+//     submitted under a third of the target; prints nothing otherwise.
+//     --consume records the line in .health/alarm-<date>.json so the nightly
+//     session and the morning watchdog never push the same level twice.
+//
 // Writes only its own files (lock, run log, fan-out files, results file) —
 // never applications.tsv, never Notion.
 
@@ -74,6 +81,7 @@ const nightLog = require("../core/night_runs_log.js");
 const readyManifest = require("../core/ready_manifest.js");
 const morning = require("../core/morning_report.js");
 const ownerQuestions = require("../core/owner_questions.js");
+const nightAlarm = require("../core/night_alarm.js");
 
 const LOCK_FILE = "night.lock";
 const HEARTBEAT_FILE = "submit-heartbeat.json";
@@ -810,6 +818,51 @@ function runFinish(ctx, profile, deps) {
   return 0;
 }
 
+// BL-254: the phone alarm line (or nothing). Never needs the lock.
+function runAlarm(ctx, profile, deps) {
+  const { flags, stdout } = ctx;
+  const now = deps.now();
+  const date = readyManifest.localDate(now);
+  const root = profile.paths.root;
+  let runs = [];
+  try {
+    runs = nightLog.parseNightLines(deps.readFile(nightLog.nightRunsPath(root)));
+  } catch {
+    runs = [];
+  }
+  const morningReport = readJson(morning.morningPath(root, date), deps);
+  const lock = readJson(lockPath(deps.stateDir(ctx.env || process.env), profile.id), deps);
+  // The count is final once the morning report was refreshed after the
+  // submit window closed (submit-ready does that).
+  let finalReport = false;
+  try {
+    const window = readyManifest.parseWindow(profile.apply_window || readyManifest.DEFAULT_WINDOW);
+    const ws = readyManifest.windowState(now, window);
+    finalReport =
+      !ws.open &&
+      Boolean(morningReport) &&
+      Date.parse(morningReport.generated_at || "") >= ws.lastClose.getTime();
+  } catch {
+    finalReport = false;
+  }
+  const alarm = nightAlarm.buildAlarm({ runs, morning: morningReport, now, lock, finalReport });
+  if (!alarm.level) return 0;
+  const markerFile = nightAlarm.alarmMarkerPath(root, date);
+  if (flags.consume) {
+    if (!nightAlarm.shouldSend(alarm.level, readJson(markerFile, deps))) return 0;
+    deps.writeFile(
+      markerFile,
+      JSON.stringify(
+        { level: alarm.level, code: alarm.code, text: alarm.text, at: now.toISOString() },
+        null,
+        2
+      )
+    );
+  }
+  stdout(alarm.text);
+  return 0;
+}
+
 const PHASES = {
   start: runStart,
   check: runCheck,
@@ -819,6 +872,7 @@ const PHASES = {
   ready: runReady,
   wait: runWait,
   finish: runFinish,
+  alarm: runAlarm,
 };
 
 function makeNightCommand(overrides = {}) {

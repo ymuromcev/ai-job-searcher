@@ -320,7 +320,7 @@ test("after the window: one morning report + one notification per date", async (
   const r = await t.run();
   assert.equal(r.code, 0);
   assert.equal(t.notes.length, 1);
-  assert.equal(t.notes[0].title, "Ночные отклики");
+  assert.equal(t.notes[0].title, "🟠 Ночные отклики: мало", "2 of 30 is under a third (BL-254)");
   assert.match(t.notes[0].text, /^Подано 2 из 30 \(Strong 1 · Medium 0 · Weak 1\)/);
   assert.match(t.notes[0].text, /лимит Claude/);
   assert.match(t.notes[0].text, /captcha 1/);
@@ -553,4 +553,16 @@ test("a check that could not record everything marks its line", async () => {
   t.clock.now = new Date(AFTER_WINDOW);
   await t.run();
   assert.match(t.notes[0].text, /Почта: 2 отказа \(не всё записано в базу\)$/);
+});
+
+// BL-254: a broken night gets a loud title on the Mac banner.
+test("morningTitle: failure → red, under a third of the target → orange", () => {
+  const { morningTitle } = require("./submit_ready.js");
+  const r = (why, total, target = 30) => ({ why_below_target: why, target, submitted: { total } });
+  assert.equal(morningTitle(r("apply_failed", 0)), "🔴 Ночные отклики сорвались");
+  assert.equal(morningTitle(r("no_night", 0)), "🔴 Ночные отклики сорвались");
+  assert.equal(morningTitle(r("deadline", 3)), "🟠 Ночные отклики: мало");
+  assert.equal(morningTitle(r("deadline", 20)), "Ночные отклики");
+  assert.equal(morningTitle(r("night_running", 0)), "Ночные отклики");
+  assert.equal(morningTitle(r(null, 30)), "Ночные отклики");
 });
