@@ -831,7 +831,21 @@ function runAlarm(ctx, profile, deps) {
     runs = [];
   }
   const morningReport = readJson(morning.morningPath(root, date), deps);
-  const alarm = nightAlarm.buildAlarm({ runs, morning: morningReport, now });
+  const lock = readJson(lockPath(deps.stateDir(ctx.env || process.env), profile.id), deps);
+  // The count is final once the morning report was refreshed after the
+  // submit window closed (submit-ready does that).
+  let finalReport = false;
+  try {
+    const window = readyManifest.parseWindow(profile.apply_window || readyManifest.DEFAULT_WINDOW);
+    const ws = readyManifest.windowState(now, window);
+    finalReport =
+      !ws.open &&
+      Boolean(morningReport) &&
+      Date.parse(morningReport.generated_at || "") >= ws.lastClose.getTime();
+  } catch {
+    finalReport = false;
+  }
+  const alarm = nightAlarm.buildAlarm({ runs, morning: morningReport, now, lock, finalReport });
   if (!alarm.level) return 0;
   const markerFile = nightAlarm.alarmMarkerPath(root, date);
   if (flags.consume) {

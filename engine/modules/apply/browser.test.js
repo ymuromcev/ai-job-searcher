@@ -44,6 +44,18 @@ test("ensureBrowser: install throws → not ok, reason names both problems", () 
   assert.match(r.reason, /reinstall failed: network down$/);
 });
 
+test("ensureBrowser: the installer's last stderr line is the reason", () => {
+  const r = ensureBrowser({
+    browserStatus: () => MISSING,
+    installChromium: () => {
+      const e = new Error("Command failed: node cli.js install chromium");
+      e.stderr = "Downloading…\nError: getaddrinfo ENOTFOUND cdn.playwright.dev\n";
+      throw e;
+    },
+  });
+  assert.match(r.reason, /reinstall failed: Error: getaddrinfo ENOTFOUND cdn\.playwright\.dev$/);
+});
+
 test("ensureBrowser: still missing after install → not ok", () => {
   const r = ensureBrowser({ browserStatus: () => MISSING, installChromium: () => {} });
   assert.equal(r.ok, false);

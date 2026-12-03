@@ -76,6 +76,18 @@ function installChromium() {
   });
 }
 
+// The installer's own last stderr line (network, disk) beats execFileSync's
+// "Command failed: …"; a timeout has no stderr.
+function installError(err) {
+  const lines = String((err && err.stderr) || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return lines.length
+    ? lines[lines.length - 1]
+    : String((err && err.message) || err).split("\n")[0];
+}
+
 // { ok: true, executablePath, installed: bool } | { ok: false, reason }
 function ensureBrowser(deps = {}) {
   const status = deps.browserStatus || browserStatus;
@@ -89,7 +101,7 @@ function ensureBrowser(deps = {}) {
   } catch (err) {
     return {
       ok: false,
-      reason: `${first.reason}; reinstall failed: ${err.message.split("\n")[0]}`,
+      reason: `${first.reason}; reinstall failed: ${installError(err)}`,
     };
   }
   const second = status();

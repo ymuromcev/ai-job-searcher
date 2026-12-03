@@ -279,7 +279,7 @@ dry it finds more companies on Greenhouse / Lever / Ashby and keeps going.
 - **A broken night reaches the phone (BL-254):** when the night did not
   start, stopped on a failure, or submitted under a third of the target,
   `night --phase alarm --consume` prints one line and the nightly session
-  (right after finish) or the 11:30 watchdog task sends it as a push; each
+  (right after finish) or a late-morning watchdog task sends it as a push; each
   alarm goes out once. A missing Playwright Chromium is reinstalled by
   `apply` itself.
 - **Rule for every change to this project:** no proposal may depend on the

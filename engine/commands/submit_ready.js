@@ -377,11 +377,9 @@ function nightLockState(ctx, profile, deps) {
 function morningTitle(report) {
   const why = report.why_below_target;
   if (!why || why === "night_running") return "Ночные отклики";
+  if (nightAlarm.isFailure({ stop_reason: why })) return "🔴 Ночные отклики сорвались";
   const total = (report.submitted && report.submitted.total) || 0;
-  const low = report.target > 0 && total < Math.ceil(report.target / 3);
-  return nightAlarm.isFailure({ stop_reason: why }) || low
-    ? "🔴 Ночные отклики сорвались"
-    : "Ночные отклики";
+  return total < nightAlarm.lowFloor(report.target) ? "🟠 Ночные отклики: мало" : "Ночные отклики";
 }
 
 async function maybeNotify(ctx, profile, deps, ws) {

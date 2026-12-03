@@ -6,17 +6,22 @@
 // line it prints goes out as one push notification. A normal night prints
 // nothing.
 //
-//   buildAlarm({ runs, morning, now })
-//     runs    — parsed apply_runs.jsonl entries (night_runs_log.parseNightLines)
-//     morning — today's morning-<date>.json object or null
-//     now     — Date
+//   buildAlarm({ runs, morning, now, lock, finalReport })
+//     runs        — parsed apply_runs.jsonl entries (night_runs_log.parseNightLines)
+//     morning     — today's morning-<date>.json object or null
+//     now         — Date
+//     lock        — the night lock ({ started_at, deadline }) or null
+//     finalReport — the morning report was written after the submit window
+//                   closed (the count can no longer grow)
 //   → { level: "red" | "orange" | null, code, text, streak }
 //
-// red    — no night started in the last NIGHT_WINDOW_MS, or the night stopped
-//          on a failure (apply_failed, prepare_failed, scan_failed, abandoned, …);
+// none   — a night holds the lock and is within its deadline + grace;
+// red    — the lock outlived its deadline (the session died), no night
+//          started in the last NIGHT_WINDOW_MS, or the night stopped on a
+//          failure (apply_failed, prepare_failed, scan_failed, abandoned, …);
 // orange — the night stopped normally but submitted under a third of the
-//          target; judged only on the final morning report (written after the
-//          night finished — the submitter keeps sending until the window closes).
+//          target; judged only on the final morning report (the submitter
+//          keeps sending until the window closes).
 //
 //   alarmMarkerPath(root, date) → profiles/<id>/.health/alarm-<date>.json
 //   shouldSend(level, marker)   → false once this or a higher level went out
@@ -28,6 +33,9 @@ const { WHY_TEXT, HEALTH_DIR } = require("./morning_report.js");
 const NIGHT_WINDOW_MS = 20 * 60 * 60 * 1000;
 const OK_REASONS = new Set(["target_reached", "deadline", "usage_budget", "queue_empty"]);
 const LEVEL_RANK = { orange: 1, red: 2 };
+// The night session needs a few minutes after its deadline to collect,
+// commit and finish.
+const LOCK_GRACE_MS = 45 * 60 * 1000;
 
 function num(v) {
   const n = Number(v);
@@ -71,25 +79,33 @@ function whyText(code) {
 
 const NONE = Object.freeze({ level: null, code: null, text: "", streak: 0 });
 
-function buildAlarm({ runs, morning, now } = {}) {
+function buildAlarm({ runs, morning, now, lock, finalReport } = {}) {
   const nowMs = (now instanceof Date ? now : new Date(now)).getTime();
   const list = sortedRuns(runs);
+
+  if (lock && Number.isFinite(Date.parse(lock.started_at))) {
+    const deadline = Date.parse(lock.deadline);
+    if (!Number.isFinite(deadline) || nowMs <= deadline + LOCK_GRACE_MS) return NONE;
+    return {
+      level: "red",
+      code: "hung",
+      streak: 0,
+      text: "🔴 Ночные отклики: ночная сессия не завершилась (оборвалась после старта).",
+    };
+  }
+
   const last = list[list.length - 1] || null;
   const lastMs = last ? Date.parse(last.started_at) : NaN;
   const tonight = last && lastMs <= nowMs && nowMs - lastMs <= NIGHT_WINDOW_MS ? last : null;
   const m = morning && typeof morning === "object" ? morning : null;
 
   if (!tonight) {
-    // A night still holding the lock has no log line yet.
-    if (m && m.night_running) return NONE;
-    const streak = 1 + trailingBad(list);
+    // Nights that never started leave no log line, so no streak here.
     return {
       level: "red",
       code: "no_night",
-      streak,
-      text:
-        `🔴 Ночные отклики не запускались этой ночью${streakSuffix(streak)}. ` +
-        "Проверь, что Mac не спал и приложение Claude открыто.",
+      streak: 1,
+      text: "🔴 Ночные отклики не запускались этой ночью. Проверь, что Mac не спал и приложение Claude открыто.",
     };
   }
 
@@ -109,13 +125,7 @@ function buildAlarm({ runs, morning, now } = {}) {
     };
   }
 
-  const finishedMs = Date.parse(tonight.finished_at || "");
-  const final =
-    m &&
-    !m.night_running &&
-    Number.isFinite(finishedMs) &&
-    Date.parse(m.generated_at || "") >= finishedMs;
-  if (final && goal && submitted < lowFloor(goal)) {
+  if (m && finalReport && goal && submitted < lowFloor(goal)) {
     const why = m.why_text || whyText(tonight.stop_reason);
     return {
       level: "orange",
@@ -142,6 +152,7 @@ module.exports = {
   alarmMarkerPath,
   shouldSend,
   isFailure,
+  lowFloor,
   OK_REASONS,
   NIGHT_WINDOW_MS,
 };

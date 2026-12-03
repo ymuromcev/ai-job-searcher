@@ -47,13 +47,18 @@ test("no run and an empty log → red", () => {
   assert.equal(buildAlarm({ runs: [], morning: null, now: NOW }).level, "red");
 });
 
-test("night still running (lock, no log line yet) → silent", () => {
-  const a = buildAlarm({
-    runs: [run("12-01")],
-    morning: morning({ night_running: true }),
-    now: NOW,
-  });
+test("night holds the lock within deadline + grace → silent (watchdog at 11:30)", () => {
+  const lock = { started_at: "2026-12-03T10:08:00.000Z", deadline: "2026-12-03T19:00:00.000Z" };
+  const a = buildAlarm({ runs: [run("12-01")], morning: null, now: NOW, lock });
   assert.equal(a.level, null);
+});
+
+test("lock long past its deadline → red 'не завершилась', not 'не запускались'", () => {
+  const lock = { started_at: "2026-12-03T10:08:00.000Z", deadline: "2026-12-03T18:00:00.000Z" };
+  const a = buildAlarm({ runs: [run("12-01")], morning: null, now: NOW, lock });
+  assert.equal(a.level, "red");
+  assert.equal(a.code, "hung");
+  assert.match(a.text, /не завершилась/);
 });
 
 test("apply_failed → red with reason and count, streak counted", () => {
@@ -99,22 +104,28 @@ test("deadline with few submitted on the final report → orange", () => {
     runs,
     morning: morning({ submitted: { total: 5 }, why_text: "наступило время остановки" }),
     now: NOW,
+    finalReport: true,
   });
   assert.equal(a.level, "orange");
   assert.equal(a.text, "🟠 Ночные отклики: подано 5 из 30 — наступило время остановки.");
 });
 
-test("few submitted but morning report not final yet → silent", () => {
-  const runs = [run("12-03", { stop_reason: "deadline", submitted: 2 })];
-  const early = morning({ submitted: { total: 2 }, generated_at: "2026-12-03T10:20:00.000Z" });
-  assert.equal(buildAlarm({ runs, morning: early, now: NOW }).level, null);
+test("few submitted right after an early finish (report not final) → silent", () => {
+  const runs = [run("12-03", { stop_reason: "usage_budget", submitted: 2 })];
+  const early = morning({ submitted: { total: 2 }, generated_at: "2026-12-03T12:00:00.000Z" });
+  assert.equal(buildAlarm({ runs, morning: early, now: NOW, finalReport: false }).level, null);
   assert.equal(buildAlarm({ runs, morning: null, now: NOW }).level, null);
 });
 
 test("10 of 30 is the floor → no alarm", () => {
   const runs = [run("12-03", { stop_reason: "deadline", submitted: 10 })];
   assert.equal(
-    buildAlarm({ runs, morning: morning({ submitted: { total: 10 } }), now: NOW }).level,
+    buildAlarm({
+      runs,
+      morning: morning({ submitted: { total: 10 } }),
+      now: NOW,
+      finalReport: true,
+    }).level,
     null
   );
 });

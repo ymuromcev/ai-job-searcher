@@ -222,7 +222,7 @@ Right after finish — the phone alarm (BL-254), always:
 cd "$REPO" && node engine/cli.js night --profile jared --phase alarm --consume
 ```
 
-If it printed a line, send exactly that line as one push notification (`PushNotification`; load it with ToolSearch if it is deferred). Nothing printed → no push. This is the only message the night sends outside the session; a night that failed must never stay silent. The watchdog task `job-apply-watchdog` runs the same command at 11:30 and covers a night that never started and a final count under a third of the target.
+If it printed a line, send exactly that line as one push notification (`PushNotification`; load it with ToolSearch if it is deferred). Nothing printed → no push. This is the only message the night sends outside the session; a night that failed must never stay silent. A late-morning watchdog task (`job-apply-watchdog`, 11:30 PT), where it is installed, runs the same command and covers a night that never started and a final count under a third of the target.
 
 ## Step 6 — morning message
 
