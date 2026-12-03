@@ -12,6 +12,11 @@
 // the apply command takes it as an injectable dep.
 
 const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+// Downloading Chromium takes a minute or two on a home connection.
+const INSTALL_TIMEOUT_MS = 15 * 60 * 1000;
 
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
@@ -58,8 +63,41 @@ function launchOptions({ headless = true } = {}) {
   return { headless: Boolean(headless) };
 }
 
+// BL-254: Playwright keeps its browsers in a cache shared by every project
+// on the Mac, and another project's `playwright install` deletes browsers no
+// registered project references. A missing Chromium stopped eight nights in
+// a row, so the bot reinstalls it itself — with this project's own pinned
+// playwright-core CLI, which also registers the project in that cache.
+function installChromium() {
+  const cli = path.join(path.dirname(require.resolve("playwright-core/package.json")), "cli.js");
+  execFileSync(process.execPath, [cli, "install", "chromium"], {
+    stdio: ["ignore", "ignore", "pipe"],
+    timeout: INSTALL_TIMEOUT_MS,
+  });
+}
+
+// { ok: true, executablePath, installed: bool } | { ok: false, reason }
+function ensureBrowser(deps = {}) {
+  const status = deps.browserStatus || browserStatus;
+  const install = deps.installChromium || installChromium;
+  const first = status();
+  if (first.ok) return { ...first, installed: false };
+  // No playwright-core at all → npm ci is the fix, not a browser download.
+  if (/playwright-core is not installed/.test(first.reason)) return first;
+  try {
+    install();
+  } catch (err) {
+    return {
+      ok: false,
+      reason: `${first.reason}; reinstall failed: ${err.message.split("\n")[0]}`,
+    };
+  }
+  const second = status();
+  return second.ok ? { ...second, installed: true } : second;
+}
+
 async function launchBrowser({ headless = true } = {}) {
-  const status = browserStatus();
+  const status = ensureBrowser();
   if (!status.ok) throw new Error(status.reason);
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch(launchOptions({ headless }));
@@ -90,5 +128,6 @@ module.exports = {
   headlessFor,
   HEADLESS_BY_ATS,
   browserStatus,
+  ensureBrowser,
   USER_AGENT,
 };

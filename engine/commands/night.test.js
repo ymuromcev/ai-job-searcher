@@ -823,3 +823,55 @@ test("start (BL-243): a broken index loader never breaks the night (no channel =
   assert.equal(r.code, 0);
   assert.equal(r.json.apply_ready, 2);
 });
+
+// --- BL-254: phone alarm -----------------------------------------------------
+
+test("alarm: failed night prints one red line; --consume pushes it only once", async () => {
+  const t = setup({ apps: [row({ key: "1" })] });
+  assert.equal((await t.run({ phase: "start", target: 30 })).code, 0);
+  t.clock.now = new Date(START.getTime() + 10 * 60 * 1000);
+  assert.equal((await t.run({ phase: "finish", stopReason: "apply_failed" })).code, 0);
+
+  const peek = await t.run({ phase: "alarm" });
+  assert.equal(peek.code, 0);
+  assert.match(
+    peek.out.join("\n"),
+    /^🔴 Ночные отклики сорвались: сломалось чтение форм\. Подано 0 из 30\.$/
+  );
+
+  const first = await t.run({ phase: "alarm", consume: true });
+  assert.equal(first.out.length, 1);
+  const marker = path.join(
+    t.profileDir,
+    ".health",
+    fs.readdirSync(path.join(t.profileDir, ".health")).find((n) => n.startsWith("alarm-"))
+  );
+  assert.equal(JSON.parse(fs.readFileSync(marker, "utf8")).level, "red");
+
+  const second = await t.run({ phase: "alarm", consume: true });
+  assert.deepEqual(second.out, [], "same alarm is not pushed twice");
+});
+
+test("alarm: no night in the log → 'не запускались'", async () => {
+  const t = setup();
+  const r = await t.run({ phase: "alarm" });
+  assert.equal(r.code, 0);
+  assert.match(r.out.join("\n"), /не запускались/);
+});
+
+test("alarm: target reached → prints nothing", async () => {
+  const t = setup({ apps: [row({ key: "1" })] });
+  await t.run({ phase: "start", target: 1 });
+  t.clock.now = new Date(START.getTime() + 10 * 60 * 1000);
+  await t.run({ phase: "finish", stopReason: "target_reached" });
+  // The submitter's final morning report: the one job went out.
+  const health = path.join(t.profileDir, ".health");
+  const mf = path.join(
+    health,
+    fs.readdirSync(health).find((n) => n.startsWith("morning-"))
+  );
+  const m = JSON.parse(fs.readFileSync(mf, "utf8"));
+  writeJson(mf, { ...m, submitted: { ...m.submitted, total: 1 } });
+  const r = await t.run({ phase: "alarm", consume: true });
+  assert.deepEqual(r.out, []);
+});

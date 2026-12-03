@@ -8,10 +8,14 @@ All notable changes to this project are documented here. The format is based on 
 
 ### Added
 
+- **A broken night reaches the phone (BL-254).** `night --phase alarm [--consume]` prints one line when tonight's run did not start, stopped on a failure (`apply_failed`, `prepare_failed`, `scan_failed`, `abandoned`, …), or — on the final morning report — submitted under a third of the target, with "(N-я ночь подряд)" for a streak; `--consume` records it in `.health/alarm-<date>.json` so each level is pushed once. The night runbook pushes the line right after finish; a watchdog task does the same at 11:30.
+
 - **Storybank stories are real STAR, checked (BL-249).** Every story from S040 carries a Ситуация / Задача / Действие / Результат card above its say-aloud table, or the mark «подход, не STAR» (no result → only an "if asked" answer, never in a konspekt's «Истории»). `skills/interview-coach/scripts/storybank_audit.js` audits `coaching_state.md`; `hooks/storybank_card_guard.js` (PreToolUse, wired in `.claude/settings.json`) blocks writing a story without either; `round_audit.js` detector 14 keeps an approach story out of «Истории». Rules: `conventions.md` rule 28, `storybank-guide.md` Step 2.
 - **«Последние роли» is one fixed storybank block (BL-250).** `^say-roles` holds the last three roles × three RU/EN rows (reported to, why left, score N of 10); a `kind: screening` konspekt transcludes it as is. `round_audit.js` detector 15 fails a screening konspekt with no section, a re-assembled one, or fewer than three roles. Rules: `conventions.md` rule 8, `konspekt-skeleton.md`.
 
 ### Fixed
+
+- **The bot reinstalls its browser (BL-254).** Eight nights (25.11–03.12) submitted nothing: another project's `playwright install` deleted the shared-cache Chromium this project never registered. `apply` now reinstalls a missing Chromium with the project's own pinned `playwright-core` CLI (which also registers the project in the cache) before giving up.
 
 - **"How did you hear about this role?" — his AI job search assistant found it (BL-241, owner rule 2026-11-15).** A profile's `choice_policy.how_did_you_hear` is now honoured on Ashby pickers whose options load only when opened (`adapter.fill(page, values, { howHeard })`, passed from `apply`); before, those used only the engine list. Owner profile: an "AI assistant" option first, then company site / job board / Other; free text "My AI job search assistant found this role for me." The drafter rules (SKILL `apply`, night runbook) and the truth check (new item 10) forbid any answer that reveals the application itself is automated.
 - **"I would not like to consent" is a refusal (BL-238).** A first-person "would not / wouldn't / will not / won't … consent" in a consent label is never ticked or answered Yes, like "I do not consent". The 11 rows skipped as `required_empty` on the data / demographic consent boxes during 09–15.11 were put back in the queue once (data operation, no code).
