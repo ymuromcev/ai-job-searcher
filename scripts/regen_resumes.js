@@ -14,6 +14,9 @@ const { loadProfile } = require("../engine/core/profile_loader");
 const args = process.argv.slice(2);
 const profileIdx = args.indexOf("--profile");
 const PROFILE = profileIdx !== -1 ? args[profileIdx + 1] : "jared";
+// --only <Key> renders a single version (BL-255).
+const onlyIdx = args.indexOf("--only");
+const ONLY = onlyIdx !== -1 ? args[onlyIdx + 1] : null;
 
 const ROOT = path.join(__dirname, "..", "profiles", PROFILE);
 const rvPath = path.join(ROOT, "resume_versions.json");
@@ -66,6 +69,7 @@ async function main() {
   let errors = 0;
 
   for (const [key, ver] of Object.entries(versions)) {
+    if (ONLY && key !== ONLY) continue;
     const isPdfOnly = ver.filename && ver.filename.endsWith(".pdf");
     const stem = (ver.filename || `cv_${key}`).replace(/\.(docx|pdf)$/, "");
 
@@ -76,7 +80,7 @@ async function main() {
       summary: ver.summary,
       skillsVariable: ver.skillsProduct
         ? [
-            { label: "Product", value: ver.skillsProduct },
+            { label: ver.skillsLabel || "Product", value: ver.skillsProduct },
             { label: "Domain", value: ver.skillsDomain },
           ]
         : [],

@@ -2428,6 +2428,47 @@ test("prepare --phase commit: unknown resumeVer warns and skips when validArchet
   assert.equal(saved[0].notion_page_id || "", "");
 });
 
+test("prepare --phase commit: title_patterns override the row worker's archetype (BL-255)", async () => {
+  const apps = [
+    makeApp({ key: "gh:1", status: "Inbox", title: "Senior Program Manager, Supply Chain" }),
+    makeApp({ key: "gh:2", status: "Inbox", title: "Senior Technical Program Manager" }),
+  ];
+  const results = {
+    profileId: "testuser",
+    results: [
+      { key: "gh:1", fitScore: "Medium", resumeVer: "fintech-pm-v3", notionPageId: "p1" },
+      { key: "gh:2", fitScore: "Medium", resumeVer: "fintech-pm-v3", notionPageId: "p2" },
+    ],
+  };
+  const deps = makeCommitDeps(apps, {
+    readFile: () => JSON.stringify(results),
+    loadProfile: () => ({
+      id: "testuser",
+      filterRules: {},
+      paths: {
+        root: "/fake/profiles/testuser",
+        applicationsTsv: "/fake/profiles/testuser/applications.tsv",
+        jdCacheDir: "/fake/profiles/testuser/jd_cache",
+      },
+      resumeVersions: {
+        versions: {
+          "fintech-pm-v3": {},
+          ProgramManagement: {
+            title_patterns: { include: ["program manager"], exclude: ["technical program"] },
+          },
+        },
+      },
+    }),
+  });
+  const cmd = makePrepareCommand(deps);
+  const ctx = makeCtx({ flags: { phase: "commit", resultsFile: "/r.json", dryRun: false } });
+  const code = await cmd(ctx);
+  assert.equal(code, 0);
+  const saved = deps._getSaved();
+  assert.equal(saved.find((a) => a.key === "gh:1").resume_ver, "ProgramManagement");
+  assert.equal(saved.find((a) => a.key === "gh:2").resume_ver, "fintech-pm-v3");
+});
+
 test("prepare --phase commit: validArchetypes empty set disables the gate (legacy profiles)", async () => {
   const apps = [makeApp({ key: "gh:1", status: "To Apply" })];
   const results = {
