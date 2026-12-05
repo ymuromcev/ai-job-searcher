@@ -71,6 +71,7 @@ const { resolveProfilesDir, resolveDataDir } = require("../core/paths.js");
 const { slugifyCompany } = require("../core/company_slug.js");
 const { slugifyRole } = require("../core/role_slug.js");
 const { pickClBase } = require("../core/cl_base_matcher.js");
+const { pickArchetypeByTitle } = require("../core/archetype_by_title.js");
 const { generateCoverLetterPdf } = require("../modules/generators/cover_letter_pdf.js");
 const { generateResumeDocx } = require("../modules/generators/resume_docx.js");
 const { generateResumePdf } = require("../modules/generators/resume_pdf_chrome.js");
@@ -2296,6 +2297,18 @@ async function runCommit(ctx, deps) {
       tailorPlan.set(r.key, { classification: "escalated", row: r });
       updates.escalated++;
       continue;
+    }
+
+    // BL-255: a resume version may claim job titles (title_patterns in
+    // resume_versions.json) — e.g. program/project manager roles always go
+    // out with the program-manager resume, whatever the row worker picked.
+    // Archetype path only; tailored rows keep their own resume.
+    if (classification !== "tailored") {
+      const byTitle = pickArchetypeByTitle(
+        app.title,
+        (profile.resumeVersions && profile.resumeVersions.versions) || {}
+      );
+      if (byTitle) r.resumeVer = byTitle;
     }
 
     // BL-236: Weak rows are submitted too (RFC 069 §3) and a submit without a
