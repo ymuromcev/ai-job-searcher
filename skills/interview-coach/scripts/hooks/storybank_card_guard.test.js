@@ -7,10 +7,11 @@ const guard = require("./storybank_card_guard.js");
 
 const PATH = "/repo/profiles/jared/interview-coach-state/coaching_state.md";
 const CARD = `**Карточка STAR**
-- **Ситуация:** Ночные клиенты ждали ответа.
+- **Ситуация:** Ночные клиенты ждали ответа часами.
 - **Задача:** Отвечать за минуты.
-- **Действие:** Модель пишет, код решает.
+- **Действие:** Собрал автоответчик: модель пишет черновик, код проверяет цены и решает, что уходит клиенту.
 - **Результат:** 82 проверки из 82.
+- **Вывод:** Модели можно доверить текст, но не решение.
 `;
 const BASE = `## Storybank
 
@@ -27,7 +28,9 @@ const BASE = `## Storybank
 
 | 🇷🇺 | 🇬🇧 |
 |---|---|
-| б | b |
+| Ночью клиенты ждали часами. | At night clients waited for hours. |
+| Я собрал автоответчик. | I built an auto-reply. |
+| Он прошёл 82 проверки из 82. | It passed 82 checks out of 82. |
 ^say-s044
 
 ## Score History
@@ -65,6 +68,14 @@ test("an unrelated edit to a legacy card-less S044 is allowed, half a card is bl
 
 test("adding the card to S044 is allowed", () => {
   assert.equal(edit("**Контекст.** Текст.\n", `**Контекст.** Текст.\n\n${CARD}`).allow, true);
+});
+
+test("a card whose result is only a date is blocked, and the reason says to ask", () => {
+  const card = CARD.replace("82 проверки из 82.", "С 4 декабря 2026 уходит без просмотра.");
+  const r = edit("**Контекст.** Текст.\n", `**Контекст.** Текст.\n\n${card}`);
+  assert.equal(r.allow, false);
+  assert.match(r.reason, /star-result-unmeasured/);
+  assert.match(r.reason, /СПРОСИ КАНДИДАТА/);
 });
 
 test("approach marker is accepted", () => {

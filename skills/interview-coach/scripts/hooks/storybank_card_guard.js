@@ -1,8 +1,11 @@
 // storybank_card_guard.js — PreToolUse hook for coaching_state.md (BL-249, BL-250).
 //
 // A story written into the storybank without a STAR card (Ситуация / Задача /
-// Действие / Результат) or without the «подход, не STAR» mark is blocked, and
-// so is a «Последние роли» block (`^say-roles`) with fewer than three roles.
+// Действие / Результат / Вывод) or without the «подход, не STAR» mark is
+// blocked; so is a card that is not STAR in shape (BL-257: a long situation, a
+// thin action, a result with no number or not said aloud, no lesson, "we"
+// instead of "I", a story longer than two minutes), and a «Последние роли»
+// block (`^say-roles`) with fewer than three roles.
 // The generator cannot be trusted to remember this from a rule; the write is
 // where it is enforced.
 //
@@ -58,15 +61,23 @@ function decide({ toolName, filePath, toolInput, beforeText = "" }) {
   return {
     allow: false,
     reason: [
-      "[storybank-card-guard] Заблокирована запись в coaching_state.md: история без карточки STAR.",
+      "[storybank-card-guard] Заблокирована запись в coaching_state.md: история не STAR.",
       "",
       ...findings.map((f) => `- (${f.code}) ${f.message}`),
       "",
+      "STAR (определение кандидата, BL-257):",
+      "  - Ситуация — 1–2 предложения: где, какой проект, какая проблема;",
+      "  - Задача — его личная конкретная цель;",
+      "  - Действие — около половины истории, конкретные шаги, «я», не «мы»;",
+      "  - Результат — измеримый эффект в цифрах (проценты, деньги, время) и звучит вслух; Вывод — чему научил опыт;",
+      "  - вся история вслух — не дольше 1,5–2 минут.",
+      "",
       "Что делать:",
-      "  - над таблицей реплик история несёт карточку: **Ситуация:** / **Задача:** / **Действие:** / **Результат:** (цифра или наблюдаемое изменение);",
-      "  - нет результата — строка `**Тип:** подход, не STAR — <почему>`: такая история идёт только в «если спросит», не в блок «Истории»;",
+      "  - над таблицей реплик карточка: **Ситуация:** / **Задача:** / **Действие:** / **Результат:** / **Вывод:**;",
+      "  - фактов на какую-то букву не хватает — СПРОСИ КАНДИДАТА (что было до и в чём проблема, его цель, его шаги, цифры результата, чему научило); из файлов проекта и по логике не достраивать;",
+      "  - цифры результата нет и не будет — строка `**Тип:** подход, не STAR — <почему>`: такая история идёт только в «если спросит»;",
       "  - «Последние роли» (`^say-roles`) — три роли, три строки RU/EN каждая (кому подчинялся, почему ушёл, оценка N из 10);",
-      "  - карточку и результат даёт кандидат, не Claude: нет факта — ⚠️ и вопрос ему, запись после его «да».",
+      "  - запись в storybank — после его «да».",
     ].join("\n"),
   };
 }

@@ -498,3 +498,45 @@ test("an approach story kept in «если спросит» is fine", () => {
   // quoted transclusion is still inside the Истории section: only unquoted ones count
   assert.deepEqual(audit.detectApproachInStories(text, BANK_APPROACH).length, 0);
 });
+
+// --- 16. story-not-star (BL-257) -------------------------------------------
+
+const BANK_STAR = `#### S044 — Автоответчик
+**Карточка STAR**
+- **Ситуация:** Клиенты писали ночью и ждали ответа часами.
+- **Задача:** Отвечать за минуты.
+- **Действие:** Собрал автоответчик: модель пишет черновик, код проверяет цены и решает, что уходит клиенту.
+- **Результат:** 82 проверки из 82.
+- **Вывод:** Модели можно доверить текст, но не решение.
+
+| 🇷🇺 | 🇬🇧 |
+|---|---|
+| Ночью клиенты ждали часами. | At night clients waited for hours. |
+| Я собрал автоответчик. | I built an auto-reply. |
+| Он прошёл 82 проверки из 82. | It passed 82 checks out of 82. |
+^say-s044
+
+#### S012 — Старая
+**Контекст.** Без карточки.
+
+| 🇷🇺 | 🇬🇧 |
+|---|---|
+| а | a |
+^say-s012
+`;
+
+test("a STAR story in «Истории» passes, a card-less legacy one is flagged", () => {
+  const ok = konspekt({ stories: "### 1. A\n\n![[coaching_state#^say-s044]]\n" });
+  assert.deepEqual(audit.detectStoryNotStar(ok, BANK_STAR), []);
+  const legacy = konspekt({ stories: "### 1. B\n\n![[coaching_state#^say-s012]]\n" });
+  const f = audit.detectStoryNotStar(legacy, BANK_STAR);
+  assert.equal(f[0].code, "story-not-star");
+  assert.match(f[0].message, /S012.*no-card/);
+});
+
+test("a non-STAR story under «если спросит» is not judged", () => {
+  const text = konspekt({
+    stories: "### 1. A\n\n![[coaching_state#^say-s044]]\n\n> ![[coaching_state#^say-s012]]\n",
+  });
+  assert.deepEqual(audit.detectStoryNotStar(text, BANK_STAR), []);
+});
