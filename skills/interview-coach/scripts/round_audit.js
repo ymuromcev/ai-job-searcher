@@ -545,6 +545,43 @@ function detectApproachInStories(roundText, storybankText = "") {
 }
 
 /**
+ * 16. A story in the «Истории» block that is not a STAR story by its card
+ * (BL-257): no card — legacy stories included — or a card that fails the
+ * STAR shape. An "if asked" (`>`) transclusion is not judged; approach
+ * stories are detector 14's.
+ */
+function detectStoryNotStar(roundText, storybankText = "") {
+  if (!isKonspekt(roundText) || !storybankText) return [];
+  const bank = new Map(storybank.parseStories(storybankText).map((s) => [s.id.toLowerCase(), s]));
+  const re = /!\[\[coaching_state#\^say-(s\d+[a-z]?)\]\]/i;
+  const seen = new Set();
+  const out = [];
+  for (const line of storiesSection(roundText).split("\n")) {
+    if (line.trim().startsWith(">")) continue;
+    const m = re.exec(line);
+    if (!m) continue;
+    const id = m[1].toLowerCase();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const story = bank.get(id);
+    if (!story || storybank.isApproach(story.body)) continue;
+    const problems = storybank.auditStory(story, { requireCard: true });
+    if (problems.length === 0) continue;
+    out.push(
+      finding(
+        "story-not-star",
+        `${m[1].toUpperCase()} в блоке «Истории» — не STAR-история: ${problems
+          .map((p) => p.code)
+          .join(
+            ", "
+          )}. Довести в storybank (недостающие факты — вопросом кандидату) или перенести в «если спросит».`
+      )
+    );
+  }
+  return out;
+}
+
+/**
  * 15. A recruiter screen without the three last roles, or with them
  * re-assembled instead of transcluded from the storybank block.
  * manager / panel / exam konspekts do not need the section.
@@ -606,6 +643,7 @@ function auditRound({ roundText, cheatsheetText = "", mtimeMs = 0, storybankText
     ...detectTriggerMissing(cheatsheetText),
     ...detectApproachInStories(roundText, storybankText),
     ...detectRolesBlock(roundText, storybankText),
+    ...detectStoryNotStar(roundText, storybankText),
   ];
 }
 
@@ -648,6 +686,7 @@ module.exports = {
   detectTriggerMissing,
   detectApproachInStories,
   detectRolesBlock,
+  detectStoryNotStar,
   auditRound,
   formatReport,
 };

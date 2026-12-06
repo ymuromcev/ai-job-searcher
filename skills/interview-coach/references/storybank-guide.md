@@ -74,23 +74,30 @@ The reflective prompts tend to surface richer, more authentic stories than a pur
 
 ### Step 2: STAR Format Each
 
-For each story, capture:
-- **Situation**: Context and constraints (2-3 sentences)
-- **Task**: Your specific responsibility (1-2 sentences)
-- **Action**: What YOU did (3-5 sentences, specific)
-- **Result**: Outcome with metrics if possible (2-3 sentences)
+STAR is the candidate's own definition (BL-257), not a looser one:
 
-**The card comes first, the say-aloud text second (BL-249).** In `coaching_state.md` the STAR facts are written as a four-line card above the say-aloud table, and the spoken lines are cut from the card, not from project documentation:
+- **Situation** — 1–2 sentences of context: where, which project, what problem.
+- **Task** — the candidate's personal, concrete goal.
+- **Action** — about half of the story: concrete steps, "I", not "we".
+- **Result** — a measurable effect in numbers (percent, money, time saved) plus what the experience taught.
+- The whole story, said aloud, takes no more than 1.5–2 minutes.
+
+**Check the facts before writing.** Go letter by letter — S, T, A, R — and check that the candidate's own words cover each one. Where they don't, **ask him** a short list (what it was like before and what the problem was; what his goal was; what he did himself, step by step; which numbers changed; what it taught him) and wait. Never fill a letter in from project files, commits or logic: that is how stories turned into descriptions of how a system works.
+
+**The card comes first, the say-aloud text second (BL-249).** In `coaching_state.md` the STAR facts are written as a five-line card above the say-aloud table, and the spoken lines are cut from the card, not from project documentation:
 
 ```markdown
 **Карточка STAR**
-- **Ситуация:** <что было и почему это была проблема>
-- **Задача:** <что именно надо было сделать, чья ответственность>
-- **Действие:** <что сделал кандидат, по шагам>
-- **Результат:** <цифра или наблюдаемое изменение>
+- **Ситуация:** <где, какой проект, в чём была проблема — 1–2 предложения>
+- **Задача:** <его личная конкретная цель>
+- **Действие:** <что сделал он сам, по шагам — около половины карточки>
+- **Результат:** <измеримый эффект: проценты, деньги, время, количество>
+- **Вывод:** <чему научил этот опыт — его словами>
 ```
 
-A description of *how a system is built* is not a story. If the Result is empty, a ⚠️ gap or "нет", ask the candidate; if there is truly no result, write `**Тип:** подход, не STAR — <почему>` instead of the card. Such a story is only ever an "if asked" answer about approach, never in a konspekt's «Истории» block. `scripts/storybank_audit.js` and the write hook `scripts/hooks/storybank_card_guard.js` reject a story from S040 with neither the card nor the mark.
+The spoken table then carries the same shape: the problem, his steps in the first person, the result number and the lesson are all said aloud, in at least three rows and at most ~260 English words.
+
+A description of *how a system is built* is not a story, and a launch date is not a result. If the Result has no number, ask the candidate; if there is truly none, write `**Тип:** подход, не STAR — <почему>` instead of the card. Such a story is only ever an "if asked" answer about approach, never in a konspekt's «Истории» block. `scripts/storybank_audit.js` and the write hook `scripts/hooks/storybank_card_guard.js` reject a story from S040 with neither the card nor the mark, and a card that fails the shape; `round_audit.js` detector 16 keeps any story without a passing card — older ones included — out of a konspekt's «Истории» block.
 
 ### Step 3: Index and Tag
 

@@ -5,7 +5,9 @@ const sb = require("./storybank_audit.js");
 
 const TABLE = `| 🇷🇺 Говоришь так | 🇬🇧 English |
 |---|---|
-| Строка. | Line. |
+| Ночью клиенты ждали ответа часами. | At night clients waited hours for a reply. |
+| Я собрал автоответчик: модель пишет, код решает, что уходит. | I built an auto-reply: the model writes, code decides what goes out. |
+| На проверке он прошёл 82 случая из 82. | In the test it passed 82 cases out of 82. |
 ^say-s044`;
 
 function story(id, extra = "", table = TABLE) {
@@ -13,10 +15,11 @@ function story(id, extra = "", table = TABLE) {
 }
 
 const FULL_CARD = `**Карточка STAR**
-- **Ситуация:** Клиенты писали ночью, ответ нужен за минуты.
-- **Задача:** Отвечать сразу и не говорить лишнего.
-- **Действие:** Модель пишет, код решает, что уходит клиенту.
+- **Ситуация:** Клиенты писали ночью и ждали ответа часами.
+- **Задача:** Отвечать за минуты и не говорить лишнего.
+- **Действие:** Собрал автоответчик: модель пишет черновик, код проверяет цены и сроки, решает, что уходит клиенту, а сомнительное отдаёт мне.
 - **Результат:** Sonnet прошёл 82 проверки из 82.
+- **Вывод:** Модели можно доверить текст, но не решение.
 `;
 
 test("story from S040 with no card and no marker is a finding", () => {
@@ -165,4 +168,88 @@ test("deleting the roles block is flagged; anchor glued to a row is still found"
 
 test("story ids with a letter suffix are parsed", () => {
   assert.equal(sb.parseStories(story("S040a"))[0].id, "S040a");
+});
+
+// --- STAR shape (BL-257) ---------------------------------------------------
+
+function codes(text) {
+  return sb.auditStorybank(text).map((f) => f.code);
+}
+
+test("a result with only a date is not measured", () => {
+  const card = FULL_CARD.replace(
+    /Результат:\*\* .*/,
+    "Результат:** С 4 декабря 2026 чистовая уходит без просмотра."
+  );
+  assert.deepEqual(codes(story("S058", card)), ["star-result-unmeasured"]);
+});
+
+test("dates, years, ids and links are not measures; separators and multiples are", () => {
+  assert.deepEqual(
+    sb.measureNumbers("С 4 декабря 2026, 21.11.2026, в сентябре 2026, [[S044]], BL-1474, 2025 год"),
+    []
+  );
+  assert.deepEqual(sb.measureNumbers("выручка $1 500, потом 1,500 и 30%"), ["1500", "30"]);
+  assert.equal(sb.isMeasurable("время ответа сократилось вдвое"), true);
+  assert.equal(sb.isMeasurable("слой включён одной кнопкой"), false);
+});
+
+test("a result number that is never said aloud is flagged", () => {
+  const table = TABLE.replace("82 случая из 82", "все случаи").replace(
+    "82 cases out of 82",
+    "every case"
+  );
+  assert.deepEqual(codes(story("S044", FULL_CARD, table)), ["star-result-unspoken"]);
+});
+
+test("a card without a lesson is flagged", () => {
+  const card = FULL_CARD.replace(/- \*\*Вывод:\*\*.*\n/, "");
+  assert.deepEqual(codes(story("S044", card)), ["star-no-lesson"]);
+});
+
+test("a situation of three sentences is flagged", () => {
+  const card = FULL_CARD.replace(
+    "Клиенты писали ночью и ждали ответа часами.",
+    "Бюро работало ночью. Клиенты писали. Ответа ждали часами."
+  );
+  assert.deepEqual(codes(story("S044", card)), ["star-situation-long"]);
+});
+
+test("an action shorter than the rest of the card is flagged", () => {
+  const card = FULL_CARD.replace(/Действие:\*\* .*/, "Действие:** Собрал автоответчик.");
+  assert.deepEqual(codes(story("S044", card)), ["star-action-thin"]);
+});
+
+test("«we» louder than «I» is flagged", () => {
+  const table = TABLE.replace(
+    "I built an auto-reply: the model writes, code decides what goes out.",
+    "We built an auto-reply with our team, and we shipped it."
+  ).replace("Я собрал", "Мы собрали");
+  assert.deepEqual(codes(story("S044", FULL_CARD, table)), ["star-we"]);
+});
+
+test("a two-row table is too short, a five-minute one too long", () => {
+  const short = TABLE.replace(/\| Ночью[^\n]*\n/, "");
+  assert.deepEqual(codes(story("S044", FULL_CARD, short)), ["star-too-short"]);
+  const filler = " and then I checked it again".repeat(50);
+  const long = TABLE.replace("waited hours for a reply.", `waited hours for a reply${filler}.`);
+  assert.deepEqual(codes(story("S044", FULL_CARD, long)), ["star-too-long"]);
+});
+
+test("requireCard judges a legacy story without a card", () => {
+  const s = sb.parseStories(story("S012"))[0];
+  assert.deepEqual(sb.auditStory(s), []);
+  assert.equal(sb.auditStory(s, { requireCard: true })[0].code, "no-card");
+});
+
+test("auditChange: a fact appended to a story with an old shape defect is not blocked", () => {
+  const card = FULL_CARD.replace(/- \*\*Вывод:\*\*.*\n/, "");
+  const before = story("S058", card);
+  const fact = before.replace(
+    "- **Deploy for.**",
+    "- **Факт кандидата.** Новое.\n- **Deploy for.**"
+  );
+  assert.deepEqual(sb.auditChange(before, fact), []);
+  const retold = before.replace("82 случая из 82", "82 случая из 82, без ошибок");
+  assert.equal(sb.auditChange(before, retold)[0].code, "star-no-lesson");
 });
