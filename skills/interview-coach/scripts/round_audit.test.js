@@ -233,6 +233,24 @@ test("detector 8 — a curriculum table inside a screening round", () => {
   assert.ok(codes.includes("forbidden-section"));
 });
 
+test("detector 8 — a follow-on block inside a screening konspekt", () => {
+  const text =
+    round({ kind: "screening" }) +
+    "\n\n**Дочитываешь сразу:**\n\n| a | b |\n|---|---|\n| x | y |\n";
+  const msgs = audit
+    .detectForbiddenSection(text)
+    .map((f) => f.message || f.text || JSON.stringify(f));
+  assert.ok(msgs.some((m) => m.includes("Дочитываешь сразу")));
+});
+
+test("detector 8 — a follow-on block stays allowed in a manager round", () => {
+  const text =
+    round({ kind: "manager" }).replace(/## Программа[^\n]*|Источник \(раздел\)/g, "") +
+    "\n\n**Дочитываешь сразу:**\n";
+  const msgs = audit.detectForbiddenSection(text).map((f) => JSON.stringify(f));
+  assert.ok(!msgs.some((m) => m.includes("Дочитываешь")));
+});
+
 test("detector 8 — unknown kind is silent (fail-open)", () => {
   const text = round({ kind: "whatever" });
   assert.deepEqual(audit.detectForbiddenSection(text), []);
