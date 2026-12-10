@@ -322,6 +322,33 @@ test("buildRowPayload: evaluator contract with memory and JD body moved to files
   assert.equal(p.tailoring.target_role_title, "Senior PM");
 });
 
+test("buildRowPayload / normalizeRowResult (BL-260): tailor_resumes false — no tailoring, Strong ships on resumeVer", () => {
+  const entry = { key: "indeed:1", companyName: "Clinic", title: "Lab Assistant" };
+  const p = plan.buildRowPayload(entry, CTX, {
+    profileId: "demo",
+    paths: { memory: "/r/m.md", jd: null, result: "/r/x.json" },
+    tailorResumes: false,
+  });
+  assert.equal(p.tailoring, null);
+  const strong = {
+    row_key: "indeed:1",
+    fitScore: "Strong",
+    fitRationale: "phlebotomy training",
+    clKey: "Clinic_lab_20261209",
+    clParagraphs: ["p1", "p2", "p3", "p4"],
+    resumeVer: "Growth",
+  };
+  const off = plan.normalizeRowResult(strong, "indeed:1", {
+    resumeVersionKeys: new Set(["Growth"]),
+    tailorResumes: false,
+  });
+  assert.deepEqual(off.problems, []);
+  const on = plan.normalizeRowResult(strong, "indeed:1", {
+    resumeVersionKeys: new Set(["Growth"]),
+  });
+  assert.match(on.problems.join(" "), /without tailoredResume/);
+});
+
 test("renderMemoryMarkdown: every memory block under its own heading", () => {
   const md = plan.renderMemoryMarkdown(CTX.memory);
   assert.match(md, /## fitProfile\n\n# Fit\nreal achievements/);

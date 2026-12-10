@@ -181,7 +181,7 @@ consumes; `ready` ends an apply round with a ready manifest
 line to `.health/apply_runs.jsonl` (recomputed from disk), writes the
 morning report `.health/morning-<date>.json` and releases the lock; `alarm`
 (BL-254, `core/night_alarm.js`) prints the phone-push line for a night that
-did not start, failed or submitted under a third of the target. Never
+did not start, failed or submitted under a third of the target (profile `alarm_label` prefixes the line, `alarm_low_count: false` drops the low-count alarm — BL-260). A profile with `tailor_resumes: false` gets row payloads without a tailoring block. The prepare-first variant of the night (one pass, no top-up; BL-260) is `skills/job-pipeline/night-prepare-first.md`. Never
 writes the TSV or Notion — every state change still goes through
 `prepare --phase commit` and `apply --phase submit`.
 

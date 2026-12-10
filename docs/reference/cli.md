@@ -213,7 +213,7 @@ Flags:
 | `--batch <n>` | int | 30 | Used by `--phase pre --mode fresh`. Target alive rows after URL-check. The pre phase keeps pulling from the filter-passed pool until `--batch` rows are alive or the pool is exhausted. |
 | `--need <k>` | int | deficit | Used by `--phase pre --mode topup`. Number of new alive entries to append. Default fills the deficit (`batchSize - len(currentBatch)`). |
 | `--results-file <path>` | string | — | Required for `--phase commit`. JSON produced by the SKILL. |
-| `--submittable-only` | bool | false | Used by `--phase pre --mode fresh`; the night passes it (BL-233). Rows the apply bot cannot submit — Ashby / Workday sources and companies whose form already showed a captcha — are left out of the batch and stay in Inbox, so no tokens are spent on them. |
+| `--submittable-only` | bool | false | Used by `--phase pre --mode fresh`; the night passes it (BL-233). Rows the apply bot cannot submit — Ashby / Workday sources and companies whose form already showed a captcha — are left out of the batch and stay in Inbox, so no tokens are spent on them. The candidates are ordered by the profile's `filter_rules.prepare_priority.last_tracks` first (BL-260): rows of those role tracks only go after the main ones. |
 | `--dry-run` | boolean | false | `pre`: skip writing `prepare_context.json`. `commit`: skip TSV write. |
 | `--no-sync` | boolean | false | Skip the auto-sync pre-hook (BL-151 / RFC 054). |
 
@@ -616,7 +616,7 @@ Flags:
 | `--max-hours <N>` | number | 14 | `start`: hard cap on the run length. |
 | `--minutes <N>` | number | 9 | `wait`: longest wait for the submitter. |
 | `--stop-reason <text>` | string | `unspecified` | `finish`: why the night ended (`deadline`, `target_reached`, `usage_budget`, `scan_failed`, `prepare_failed`, `apply_failed`, …). |
-| `--consume` | boolean | false | `alarm`: record the printed line in `profiles/<id>/.health/alarm-<date>.json`; the same or a lower alarm is not printed again that date. |
+| `--consume` | boolean | false | `alarm`: record the printed line in `profiles/<id>/.health/alarm-<date>.json`; the same or a lower alarm is not printed again that date. Profile `alarm_label` prefixes the line; `alarm_low_count: false` drops the low-count (orange) alarm. |
 
 Outputs and side effects:
 

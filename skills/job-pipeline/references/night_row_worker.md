@@ -15,7 +15,7 @@ Your prompt gives you one path: the **payload** — `profiles/<id>/.prepare-stat
 - `jd_text_path` — the JD body as a markdown file, or `null` when the engine could not fetch it (then score from `jd_structure`, title and company; say so in the rationale).
 - `jd_structure` — `requirements[]`, `responsibilities[]`, `salary_text`, `location_text`, `full_text_excerpt`.
 - `profile_context` — company, title, url, `geo_decision` (always `allowed`), `salary`, `salaryConfig`, `clBase` (cover-letter base paragraphs P2–P4, pre-picked by the engine), `roleTargets`, `resumeVersions` (the only legal `resumeVer` keys), `companyTier`, `unknownTier`.
-- `tailoring` — `master_profile_path`, `storybank_path`, `target_role_title` for Step 6.5.
+- `tailoring` — `master_profile_path`, `storybank_path`, `target_role_title` for Step 6.5; `null` when the profile turns tailoring off (Step B is skipped).
 
 Read `memory.md` and the JD file in full. Do not read `prepare_context.json` (it is large and holds every other row).
 
@@ -29,7 +29,9 @@ Weak rows get no cover letter (RFC 034 §5) — omit `clKey` / `clParagraphs` / 
 
 ## Step B — Strong only: the tailoring loop (SKILL Step 6.5)
 
-For a `Strong` row run the full loop from [`SKILL.md`](../SKILL.md) → Step 6.5. One iteration = one pass of the [`.claude/agents/resume-tailor-mirror.md`](../../../.claude/agents/resume-tailor-mirror.md) contract with that iteration's inputs (`prev_resume_data`, `missing_from_prev`, `iteration_n`).
+**`tailoring` is `null` in the payload** (profile `tailor_resumes: false`, BL-260 — the candidate ships only her own approved resumes) → skip this step entirely: a Strong row gets `tailoredResume: null`, `tailorEscalated: false` and goes out on its `resumeVer`, like a Medium row.
+
+Otherwise, for a `Strong` row run the full loop from [`SKILL.md`](../SKILL.md) → Step 6.5. One iteration = one pass of the [`.claude/agents/resume-tailor-mirror.md`](../../../.claude/agents/resume-tailor-mirror.md) contract with that iteration's inputs (`prev_resume_data`, `missing_from_prev`, `iteration_n`).
 
 - If you can launch subagents, run each iteration as a fresh subagent of type `resume-tailor-mirror` (never `general-purpose`: the tailor type carries the model the resume needs, while workers run on a cheaper one — BL-233). Otherwise do the iteration yourself, following that file exactly, one pass at a time.
 - Write each iteration's output to `<tailor_dir>/iter-<n>.json` (`tailor_dir` is in the payload), so a long loop can be audited.

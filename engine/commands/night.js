@@ -542,6 +542,7 @@ function runPrepareFanout(ctx, profile, deps) {
     companyTiers: profile.company_tiers || {},
     masterProfilePath: deps.fileExists(masterProfile) ? masterProfile : null,
     storybankPath: storybankPath(root, deps),
+    tailorResumes: profile.tailor_resumes !== false,
   };
 
   const pending = [];
@@ -614,6 +615,7 @@ function runPrepareCollect(ctx, profile, deps) {
   const c = plan.collectRowResults(context.batch, byKey, {
     unknownTierCompanies: context.unknownTierCompanies || [],
     resumeVersionKeys: new Set(versions),
+    tailorResumes: profile.tailor_resumes !== false,
   });
   // An invalid result is removed so the next prepare-fanout re-issues the row
   // - at most INVALID_RETRY_LIMIT times a night (BL-236), then it is parked.
@@ -847,6 +849,13 @@ function runAlarm(ctx, profile, deps) {
   }
   const alarm = nightAlarm.buildAlarm({ runs, morning: morningReport, now, lock, finalReport });
   if (!alarm.level) return 0;
+  // BL-260: a profile whose night mostly prepares jobs for manual applying
+  // (`alarm_low_count: false`) gets no orange "too few submitted" alarm, and
+  // `alarm_label` names whose night it is ("Лиля: 🔴 …").
+  if (alarm.level === "orange" && profile.alarm_low_count === false) return 0;
+  if (typeof profile.alarm_label === "string" && profile.alarm_label.trim()) {
+    alarm.text = `${profile.alarm_label.trim()}: ${alarm.text}`;
+  }
   const markerFile = nightAlarm.alarmMarkerPath(root, date);
   if (flags.consume) {
     if (!nightAlarm.shouldSend(alarm.level, readJson(markerFile, deps))) return 0;
