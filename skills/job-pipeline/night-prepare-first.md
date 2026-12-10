@@ -17,7 +17,7 @@ Everything in [`night-apply.md`](night-apply.md) → **Never — hard rules** ap
 | Batch | 1.5 × the profile's `apply_target` (`lilia`: 10 → 15), at most 20 |
 | Order | the engine puts the profile's main tracks first (`filter_rules.prepare_priority.last_tracks` go last — Lilia: medical first, bridge jobs after) |
 | Resumes | `tailor_resumes: false` in the profile → the payload has `tailoring: null`; workers skip tailoring and use the candidate's own resumes |
-| Subagents | `general-purpose`, `model: "sonnet"`, 10–15 per message |
+| Subagents | `night-row-worker` (BL-1270; `general-purpose` + `model: "sonnet"` only if the type is unknown), 10–15 per message |
 
 Run every command as `cd "$REPO" && …`.
 
@@ -49,7 +49,7 @@ Non-zero → continue with what is in Inbox; note `scan_failed`. Keep `fresh job
 
 1. `node engine/cli.js prepare --profile $P --phase pre --mode fresh --batch <batch> --no-sync` — **no** `--submittable-only`: the rows the bot cannot submit are the morning package. Retry once on failure; a second failure → go to the finish with `prepare_failed`.
 2. `node engine/cli.js night --profile $P --phase prepare-fanout` → one `<payload path>\t<company> — <title>` line per row.
-3. One worker per line, `general-purpose`, `model: "sonnet"`, prompt:
+3. One worker per line, type `night-row-worker` (`general-purpose` + `model: "sonnet"` only if the type is unknown), prompt:
    > Read `skills/job-pipeline/references/night_row_worker.md` in the ai-job-searcher repo (`$REPO`) and follow it exactly for the row in `<payload path>`. Reply with the one JSON line it asks for.
 4. `node engine/cli.js night --profile $P --phase prepare-collect` (exit 2 → nothing to commit, skip the commit). Once, you may re-run fanout for `invalid` / `missing` rows and collect again.
 5. `node engine/cli.js prepare --profile $P --phase commit --results-file <results_file> --no-sync` — Notion pages, cover letters, rows → `To Apply`. A missing Notion token → note the env-var name (`LILIA_NOTION_TOKEN`), continue.

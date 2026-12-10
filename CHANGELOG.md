@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Changed
+
+- **The night spends far less of the Claude limit (BL-1270).** The night of 10.12 used ~20 % of the weekly limit: 249 subagents, each `general-purpose` one starting at ~85k tokens of base context (every tool, skill and MCP listing) and re-reading it on every call. Four narrow agent types in `.claude/agents/` — `night-row-worker`, `night-apply-lead` → `night-truth-reviewer`, `night-topup-scout` — run on Sonnet with only the tools they need (base ~30k, like `resume-tailor-mirror`). Apply answers go only through one lead per job (draft → one reviewer → one rewrite of FAILs), never leads plus separate drafters/reviewers (117 agents for 25 jobs that night); top-up launches 6–10 scouts per round instead of 10–20. Quality rules unchanged: same briefs, separate truth reviewer, tailoring loop untouched.
+
 ### Added
 
 - **A second candidate's night: prepare first, apply by hand (BL-260).** New runbook `skills/job-pipeline/night-prepare-first.md` for a profile whose employers mostly sit behind logins the bot never passes (Workday, iCIMS, Oracle, Indeed): scan, one prepare batch, one apply round for the forms the bot can submit, the rest left in Notion `To Apply` as the morning package; no top-up loop. Profile keys: `tailor_resumes: false` (the row payload carries `tailoring: null`, workers skip tailoring, a Strong row ships the candidate's own resume by `resumeVer`); `filter_rules.prepare_priority.last_tracks` (`core/track_priority.js`: rows of the listed role tracks are prepared after the main ones — Lilia: medical first, bridge jobs after); `alarm_label` (prefixes the phone alarm with whose night it is) and `alarm_low_count: false` (no orange "too few submitted" alarm).

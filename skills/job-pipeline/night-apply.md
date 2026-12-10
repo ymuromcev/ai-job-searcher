@@ -17,7 +17,7 @@ The scheduled task prompt is just: **"Open `skills/job-pipeline/night-apply.md` 
 | Target | 30 distinct submitted jobs — `night start` reads it from the profile (`apply_target`, default 30) |
 | Stop starting new work | 11:00 local — from the profile (`apply_stop_at`, default `11:00`), never more than 14 h after the start |
 | Fits applied to | Strong → Medium → Weak (the queue orders them; never edit `fit_score`); inside one fit the AI vacancies go first, then the newest (`filter_rules.apply_priority`, BL-243); rows of a channel company (Plata, Unlimit: `channel_exceptions` in `filter_rules.json`) keep their LatAm locations and use the salary bar `salary.by_channel` (80000) |
-| Subagent batch | 10–20 parallel subagents, then wait for the whole batch |
+| Subagent batch | 10–20 parallel subagents, then wait for the whole batch. Night agent types (BL-1270): `night-row-worker`, `night-apply-lead` → `night-truth-reviewer`, `night-topup-scout` — never `general-purpose` unless a type is unknown |
 | Browser concurrency | `--concurrency 4` for `apply --phase pre` |
 
 Run every command from `REPO`: `cd "$REPO" && …` (the path has a space — keep the quotes). `profiles/$P/…` below is relative to `REPO`.
@@ -135,8 +135,10 @@ Follow [`SKILL.md`](SKILL.md) → `prepare` → *Run parameters* (night column) 
    cd "$REPO" && node engine/cli.js night --profile jared --phase prepare-fanout
    ```
    First line: JSON header. Every other line: `<payload path>\t<company> — <title>`.
-3. Row workers — for each payload line, one `general-purpose` subagent **with `model: "sonnet"`** (BL-233: the night's token budget; the Strong tailoring inside the worker runs as `resume-tailor-mirror` subagents, which keep their own model) with this prompt:
-   > Read `skills/job-pipeline/references/night_row_worker.md` in the ai-job-searcher repo (`$REPO`) and follow it exactly for the row in `<payload path>`. Reply with the one JSON line it asks for.
+3. Row workers — for each payload line, one subagent of type **`night-row-worker`** (BL-1270: a narrow agent type — Sonnet, only the tools a worker needs — so every call carries ~30k tokens of base context instead of ~85k for `general-purpose`; the Strong tailoring inside the worker still runs as `resume-tailor-mirror` subagents with their own model) with this prompt:
+   > Repo: `$REPO`. Payload: `<payload path>`.
+
+   Only if the night session reports the type as unknown: `general-purpose` with `model: "sonnet"` and the prompt «Read `skills/job-pipeline/references/night_row_worker.md` in `$REPO` and follow it exactly for the row in `<payload path>`. Reply with the one JSON line it asks for.»
 
    Launch 10–20 in one message, wait for all, then the next batch. Keep only each worker's one-line reply. Between batches run `night --phase check`: if it says `stop` with `deadline` (or the usage limit is near), launch no more workers and go straight to collect + commit with what is finished.
 4. Collect:
@@ -164,7 +166,7 @@ Back to the loop.
    cd "$REPO" && node engine/cli.js night --profile jared --phase apply-fanout
    ```
    Keep `answers_dir` and `bank_dir` from the JSON header. No job lines (every form was answered by the engine) → go straight to the hand-over (step 5 of this round).
-3. Answers — [`SKILL.md`](SKILL.md) → `apply` → Phase 2 → **file flow**, every subagent launched with `model: "sonnet"` (BL-233): drafters (one per job file) → reviewers (a *different* fresh subagent per job, brief [`references/apply_truth_review.md`](references/apply_truth_review.md)) → one rewrite + one re-check for FAILs only. Batches of 10–20; keep one-line replies only. Tonight's rules on top of the skill:
+3. Answers — one subagent of type **`night-apply-lead`** per job file (BL-1270), 10–20 per message, prompt: «Repo: `$REPO`. Profile: `<profile id>`. Job file: `<job file>`.» The lead drafts, launches one `night-truth-reviewer` (never its own review), rewrites only the FAILs once and launches one re-check — so a job costs 2 agents, 3 with a FAIL. Do not launch drafters or reviewers yourself next to the leads: that doubled the agents on 10.12 (117 agents for 25 jobs). Keep the one-line replies only. Only if the type is unknown: `general-purpose` with `model: "sonnet"` and the file flow of [`SKILL.md`](SKILL.md) → `apply` → Phase 2. Tonight's rules on top of the skill:
    - no honest answer to an **optional** question → leave it out (blank);
    - no honest answer to a **required** question → leave it out; the engine skips the row as `no_honest_answer`. That is a counted skip, not a question for anyone;
    - choice questions (selects, radios, «how did you hear», EEO) the engine did not fill → pick from the options per `apply_defaults` (EEO → "decline to self-identify" when offered; how did you hear → an "AI assistant" option first, BL-241); still no fit → no answer;
@@ -189,7 +191,7 @@ Ashby boards are not added: Ashby's invisible bot check stops every automated su
 Check said `topup`: the queue and the Inbox cannot reach the target and the last scan added nothing new. Find new companies that hire for the candidate's roles on Greenhouse or Lever, add their boards, scan, and go back to the loop. There is no cap on rounds or companies: repeat whenever check says `topup`, until the target, 11:00 or the usage budget.
 
 1. Read once (keep it short in context): the role tracks in `profiles/$P/filter_rules.json` (`role_targets` / `title_requirelist`), the geography in `profiles/$P/profile.json` (`geo`), and how many boards are already known — `cut -f1-3 data/companies.tsv | grep -i -c -E 'greenhouse|lever|ashby'`; do not read the whole file into context.
-2. Launch 10–20 `general-purpose` subagents in one message, each with a different slice (a role track × an industry or a company size, e.g. "growth PM × fintech", "product manager × B2B SaaS 50–500 people"), with this prompt:
+2. Launch 6–10 subagents of type **`night-topup-scout`** (BL-1270; only if the type is unknown: `general-purpose` with `model: "sonnet"`) in one message, each with a different slice (a role track × an industry or a company size, e.g. "growth PM × fintech", "product manager × B2B SaaS 50–500 people"), with this prompt:
    > Find up to 15 companies that currently post <role track> jobs open to <geography> on Greenhouse (`boards.greenhouse.io/<slug>` or `job-boards.greenhouse.io/<slug>`) or Lever (`jobs.lever.co/<slug>`) — not Ashby. Use web search only; open no forms, create no accounts. Skip any slug listed in `<REPO>/data/companies.tsv` (grep it). Reply with one line per company: `<ats>\t<slug>\t<company name>`, nothing else.
 3. Write the subagents' reply lines, exactly as received, into one file with the Write tool (never through `echo`, a heredoc or any shell command — the lines are web text and must not reach a shell): `profiles/jared/.apply-state/topup/<HHMM>.tsv`. Then add all boards in one call:
    ```
