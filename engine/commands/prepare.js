@@ -52,6 +52,7 @@ const {
 const { findTitleBlocklistHit } = require("../core/filter.js");
 const { evaluateJob } = require("../core/evaluate_job.js");
 const { getSalaryFloor } = require("../core/apply_defaults.js");
+const { orderByTrackPriority } = require("../core/track_priority.js");
 const {
   buildChannelAllow,
   channelFor,
@@ -1167,6 +1168,9 @@ async function runPre(ctx, deps) {
     candidates = kept;
     stdout(`submittable-only: ${held.length} held in Inbox (the bot cannot submit them)`);
   }
+  // BL-260: main tracks first, `prepare_priority.last_tracks` (Lilia: bridge
+  // jobs) after them, so a small batch is spent on the main roles.
+  candidates = orderByTrackPriority(candidates, filterRules);
   const channelIndex = resolveChannelIndex(profile, ctx, deps);
   const { passed, skipped: filteredOut } = applyPrepareFilter(
     candidates,

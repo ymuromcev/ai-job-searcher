@@ -264,7 +264,10 @@ function renderMemoryMarkdown(memory) {
 // contract, with memory and the JD body moved to files).
 //   ctx: prepare_context.json
 //   opts: { profileId, resumeVersions, companyTiers, paths: { memory, jd, result, tailor },
-//           masterProfilePath, storybankPath }
+//           masterProfilePath, storybankPath, tailorResumes }
+// `tailorResumes: false` (profile.json `tailor_resumes`, BL-260) → no tailoring
+// block: the worker skips Step B and every row ships the candidate's own
+// resume picked by `resumeVer`.
 function buildRowPayload(entry, ctx, opts = {}) {
   const tiers = opts.companyTiers || {};
   const company = str(entry.companyName);
@@ -290,11 +293,14 @@ function buildRowPayload(entry, ctx, opts = {}) {
       companyTier: Object.prototype.hasOwnProperty.call(tiers, company) ? tiers[company] : null,
       unknownTier: Boolean(entry.unknownTier),
     },
-    tailoring: {
-      master_profile_path: opts.masterProfilePath || null,
-      storybank_path: opts.storybankPath || null,
-      target_role_title: str(entry.title),
-    },
+    tailoring:
+      opts.tailorResumes === false
+        ? null
+        : {
+            master_profile_path: opts.masterProfilePath || null,
+            storybank_path: opts.storybankPath || null,
+            target_role_title: str(entry.title),
+          },
   };
 }
 
@@ -305,7 +311,7 @@ function isNonEmptyString(v) {
 // Validate one row worker result against what `prepare --phase commit`
 // accepts. Returns { entry, companyTier, problems[] }. A row with problems is
 // left out of the results file and stays in Inbox for the next round.
-function normalizeRowResult(raw, expectedKey, { resumeVersionKeys } = {}) {
+function normalizeRowResult(raw, expectedKey, { resumeVersionKeys, tailorResumes } = {}) {
   const problems = [];
   if (!raw || typeof raw !== "object") return { entry: null, problems: ["not a JSON object"] };
   const entry = { ...raw };
@@ -340,7 +346,7 @@ function normalizeRowResult(raw, expectedKey, { resumeVersionKeys } = {}) {
       problems.push(`resumeVer "${entry.resumeVer}" not in resume_versions`);
     }
   }
-  if (entry.fitScore === "Strong") {
+  if (entry.fitScore === "Strong" && tailorResumes !== false) {
     const tailored = entry.tailoredResume && typeof entry.tailoredResume === "object";
     if (!tailored && !entry.tailorEscalated) {
       problems.push("Strong row without tailoredResume (Step 6.5 skipped)");

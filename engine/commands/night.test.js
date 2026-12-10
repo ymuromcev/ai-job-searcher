@@ -875,3 +875,9 @@ test("alarm: target reached → prints nothing", async () => {
   const r = await t.run({ phase: "alarm", consume: true });
   assert.deepEqual(r.out, []);
 });
+
+test("alarm (BL-260): alarm_label prefixes the line — whose night failed", async () => {
+  const t = setup({ profileExtra: { alarm_label: "Лиля" } });
+  const r = await t.run({ phase: "alarm" });
+  assert.match(r.out.join("\n"), /^Лиля: 🔴 .*не запускались/);
+});
